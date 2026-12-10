@@ -10,7 +10,9 @@ Cadastre produtos, registre vendas e imprima comprovantes em um aplicativo nativ
 
 ## Instalação
 
-[Instalar o Bipe](https://ricardo-pompeu.github.io/bipe/Bipe.flatpakref)
+O projeto escolheu o **FlatPark** como repositório oficial para instalação e atualizações. A entrada no catálogo depende da revisão do FlatPark. O [guia de instalação](INSTALACAO.md#flatpark) explica como verificar a disponibilidade e migrar mantendo os dados.
+
+[Instalar pelo canal anterior durante a transição](https://ricardo-pompeu.github.io/bipe/Bipe.flatpakref)
 
 Abra o arquivo na loja de aplicativos do Linux e confirme a instalação. As próximas atualizações ficam disponíveis pela mesma loja.
 
