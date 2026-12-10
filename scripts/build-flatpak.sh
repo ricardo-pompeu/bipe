@@ -22,8 +22,8 @@ if [ -n "${BIPE_GPG_KEY:-}" ]; then
     flatpak build-export --gpg-sign="$BIPE_GPG_KEY" --gpg-homedir="$BIPE_GPG_HOMEDIR" "$repo" "$work" master
     public_key="$work/Bipe-signing-key.gpg"
     gpg --homedir "$BIPE_GPG_HOMEDIR" --batch --export "$BIPE_GPG_KEY" > "$public_key"
-    flatpak build-bundle --repo-url=https://ricardo-pompeu.github.io/bipe/repo/ --gpg-keys="$public_key" --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo "$repo" "$root/Bipe.flatpak" io.github.ricardo_pompeu.Bipe master
+    flatpak build-bundle --gpg-keys="$public_key" --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo "$repo" "$root/Bipe.flatpak" io.github.ricardo_pompeu.Bipe master
 else
     flatpak build-export "$repo" "$work" master
-    flatpak build-bundle --repo-url=https://ricardo-pompeu.github.io/bipe/repo/ --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo "$repo" "$root/Bipe.flatpak" io.github.ricardo_pompeu.Bipe master
+    flatpak build-bundle --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo "$repo" "$root/Bipe.flatpak" io.github.ricardo_pompeu.Bipe master
 fi

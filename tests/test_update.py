@@ -13,9 +13,8 @@ class UpdateTest(unittest.TestCase):
         for scope in ('fresh', 'user', 'system', 'both'):
             with self.subTest(scope=scope), tempfile.TemporaryDirectory() as temp:
                 folder = Path(temp)
-                for script in ('atualizar-bipe.sh', 'instalar-bipe.sh'):
+                for script in ('instalar-flatpark.sh', 'instalar-bipe.sh'):
                     shutil.copy(root / 'scripts' / script, folder)
-                (folder / 'Bipe.flatpak').write_bytes(b'test bundle')
                 log = folder / 'log'
                 code = f'#!{sys.executable}\n' + '''
 import os, sys
@@ -27,7 +26,11 @@ if name == 'id':
 elif name == 'flatpak':
     with open(os.environ['LOG'], 'a') as log:
         print(*args, file=log)
+    if args[0] == 'remotes':
+        print('flatpark https://dl.flatpark.org/')
     if args[0] == 'info':
+        if args[-1].endswith('stable'):
+            sys.exit(1)
         if 'org.gnome.Platform' in args[-1]:
             sys.exit(0)
         scope = os.environ['SCOPE']
@@ -38,7 +41,7 @@ elif name == 'flatpak':
                     p.write_text(code)
                     p.chmod(0o755)
                 env = {**os.environ, 'PATH': f'{folder}:/usr/bin:/bin', 'LOG': str(log), 'SCOPE': scope}
-                script = 'atualizar-bipe.sh' if scope == 'fresh' else 'instalar-bipe.sh'
+                script = 'instalar-flatpark.sh' if scope == 'fresh' else 'instalar-bipe.sh'
                 result = subprocess.run(['sh', str(folder / script)], env=env, capture_output=True, text=True)
                 calls = log.read_text()
                 if scope == 'both':
@@ -47,6 +50,6 @@ elif name == 'flatpak':
                 else:
                     self.assertEqual(result.returncode, 0, result.stderr)
                     target = 'system' if scope == 'system' else 'user'
-                    self.assertIn(f'install --{target} --bundle --or-update --noninteractive', calls)
+                    self.assertIn(f'install --{target} flatpark io.github.ricardo_pompeu.Bipe/x86_64/stable', calls)
                     self.assertNotIn('lpadmin', calls)
-                    self.assertEqual('--reinstall' in calls, scope != 'fresh')
+                    self.assertNotIn('--bundle', calls)
