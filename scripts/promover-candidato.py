@@ -43,8 +43,8 @@ def main():
         data['decision'] = 'approved-for-signing'
         (folder/'review.json').write_text(json.dumps(data,indent=2)+'\n')
         env = dict(os.environ, BIPE_CANDIDATE_BUNDLE=str(bundle), BIPE_REVIEW_FILE=str(folder/'review.json'))
-        subprocess.run(['sh','scripts/empacotar-site.sh'],env=env,check=True)
-    print('Assinado. Revise dist/github-pages/review.json e execute sh scripts/publicar-github-pages.sh. A loja só muda após aprovação do ambiente github-pages.')
+        subprocess.run(['sh','scripts/empacotar-flatpark.sh'],env=env,check=True)
+    print('Artefato verificado em dist/Bipe-linux-x86_64.tar.gz. Anexe-o à release correspondente no GitHub.')
 
 if __name__ == '__main__':
     main()

@@ -18,65 +18,6 @@ A aba **Fechamento** mostra as unidades vendidas no dia, a quantidade de produto
 
 **Não emite documentos fiscais.** Os papéis são identificados como comprovantes não fiscais.
 
-## Instalar e atualizar pelo site
-
-Baixe **Bipe.flatpak**, abra o arquivo e confirme a instalação ou atualização no instalador de aplicativos do Linux. O pacote mantém o identificador `io.github.ricardo_pompeu.Bipe` e o canal `master`, inclusive nos patches. Não desinstale o Bipe para atualizar. O suporte à abertura gráfica depende da integração Flatpak do gerenciador de aplicativos da distribuição.
-
-Se você usa o kit POS-80, extraia a nova cópia e execute `sh instalar-bipe.sh`. Quando o Bipe já está instalado, o script atualiza a mesma instalação e dispensa a configuração da impressora. Também há `sh atualizar-bipe.sh`, que instala ou atualiza apenas o aplicativo. Feche o Bipe antes de atualizar e abra-o novamente depois.
-
-### Preparar uma versão para o botão Baixar
-
-Para a distribuição oficial, siga [Distribuição segura](DISTRIBUICAO-SEGURA.md). O candidato é construído e testado no CI; `scripts/promover-candidato.py` verifica e assina esse conteúdo, gerando em `dist/`:
-
-- `Bipe.flatpak`: arquivo para instalar ou atualizar.
-- `Bipe-POS80-linux-x86_64.tar.gz`: kit completo para o aplicativo e a impressora.
-- `SHA256SUMS`: hashes dos dois arquivos.
-
-Publique os arquivos no seu site mantendo os mesmos endereços a cada versão, por exemplo `/downloads/Bipe.flatpak`. O botão **Baixar para Linux** deve apontar para esse arquivo; o kit pode ter um botão **Instalar com impressora POS-80**. Configure o servidor para revalidar o cache desses downloads quando eles forem substituídos.
-
-Não mude o identificador nem o canal nos patches. O nome e a versão de lançamento ficam nos metadados. A instalação para usuário/sistema também deve ser mantida: o script a detecta e evita criar uma segunda instalação. A migração do antigo identificador é uma exceção única, descrita no guia de instalação.
-
-O GitHub deste projeto é público. Os downloads públicos e o catálogo ficam no GitHub Pages do próprio repositório. O catálogo é publicado na branch gh-pages. Este fluxo atualiza após o usuário baixar e instalar; não é um serviço de atualização em segundo plano.
-
-## Instalar pelo Flatpak
-
-### Configurar a impressora POS-80 USB
-
-Baixe e extraia o **kit POS-80** da [versão 0.4.0](https://github.com/ricardo-pompeu/bipe/releases/tag/v0.4.0). Ligue a impressora, conecte o USB e, na pasta extraída, execute:
-
-```sh
-sh instalar-bipe.sh --so-impressora
-```
-
-O nome anterior continua disponível no kit: `sh instalar-caixa-simples.sh --so-impressora` faz a mesma coisa. Sem `--so-impressora`, o script também instala o Bipe. O Linux pode pedir autorização de administrador para configurar a fila.
-
-Se estiver usando o código-fonte, execute `sh scripts/instalar-bipe.sh --so-impressora` na raiz do repositório. O [guia de instalação](../INSTALACAO.md) também explica como migrar os dados.
-
-### Instalar só o aplicativo
-
-Se recebeu `Bipe.flatpak`, abra-o no instalador de aplicativos, ou execute uma vez:
-
-```sh
-flatpak install --user ./Bipe.flatpak
-flatpak run io.github.ricardo_pompeu.Bipe
-```
-
-O runtime GNOME 50 precisa estar instalado; o instalador poderá oferecer seu download. O uso cotidiano funciona sem rede. O aplicativo aparece no menu como **Bipe**.
-
-Para construir pelo manifesto com `flatpak-builder`:
-
-```sh
-flatpak-builder --user --install --force-clean _build io.github.ricardo_pompeu.Bipe.json
-```
-
-Alternativa sem flatpak-builder, quando `org.gnome.Sdk//50` e `org.gnome.Platform//50` já estão disponíveis:
-
-```sh
-./scripts/build-flatpak.sh
-```
-
-O script exige diretórios de construção/repositório ainda não existentes. Outros caminhos podem ser passados como primeiro e segundo argumentos. O manifesto também pode ser aberto no GNOME Builder. Não há permissão de rede nem acesso geral ao diretório pessoal; arquivos são escolhidos pelos portais nativos. A impressão direta usa o soquete local do CUPS.
-
 ## Executar o código-fonte
 
 Dependências: Python ≥ 3.10, PyGObject, Pycairo, introspecção GTK ≥ 4.14, Libadwaita ≥ 1.5, Pango/Cairo e um ambiente gráfico GTK. Use o Python do sistema, que encontra os módulos de introspecção. No Fedora, os pacotes são `python3-gobject`, `python3-cairo`, `gtk4`, `libadwaita` e `meson`; no Debian/Ubuntu, `python3-gi`, `python3-gi-cairo`, `gir1.2-gtk-4.0`, `gir1.2-adw-1`, `meson` e `ninja-build` (verifique as versões mínimas).
@@ -86,15 +27,6 @@ Na pasta do projeto:
 ```sh
 ./bipe-app
 ```
-
-Para instalar nativamente para seu usuário:
-
-```sh
-meson setup build-local --prefix="$HOME/.local"
-meson install -C build-local
-```
-
-Para instalação do sistema, use `meson setup build --prefix=/usr` e `sudo meson install -C build`. Depois da instalação, basta usar o menu de aplicativos, sem terminal. Não é preciso instalar cabeçalhos de desenvolvimento C para este projeto Python.
 
 ## Impressão
 
@@ -138,51 +70,6 @@ O ícone mostra uma impressora térmica azul com o papel saindo pela frente, com
 
 Referências: [GNOME HIG — App Icons](https://developer.gnome.org/hig/guidelines/app-icons.html) e [UI Icons](https://developer.gnome.org/hig/guidelines/ui-icons.html). A arte não implica participação ou certificação no GNOME Circle.
 
-## Informações da GNOME Software e assinatura
+## Distribuição
 
-O pacote de distribuição inclui um catálogo AppStream composto dentro do SDK, com nome, descrição, licença, responsável e ícones rasterizados. As três capturas são janelas reais do Bipe com produtos de demonstração em banco temporário. As imagens atuais são servidas pelo GitHub Pages do próprio Bipe. O repositório bipe-media conserva as imagens usadas na versão 0.4.3. O código do Bipe também é público.
-
-A composição usa libappstream para o catálogo e librsvg/Cairo para rasterizar o ícone, dentro do SDK. As permissões do aplicativo instalado não foram ampliadas. `scripts/verificar-bundle.py` confere que o catálogo e os ícones realmente entraram no arquivo distribuído.
-
-O pacote é assinado com a chave de distribuição do Bipe. Impressão digital:
-
-```text
-6C5D 151C 77B1 32C6 F4D1 8FC0 5F6B 9FFE 309A DBD1
-```
-
-Os lançamentos oferecem `Bipe-signing-key.asc`, `SHA256SUMS` e `SHA256SUMS.asc`. Para conferência manual:
-
-```sh
-gpg --import Bipe-signing-key.asc
-gpg --fingerprint 6C5D151C77B132C6F4D18FC05F6B9FFE309ADBD1
-gpg --verify SHA256SUMS.asc SHA256SUMS
-sha256sum -c --ignore-missing SHA256SUMS
-```
-
-Compare a impressão digital com uma fonte já confiável antes de aceitar a chave pela primeira vez. Uma chave entregue junto do próprio pacote não prova, sozinha, a identidade civil do autor. A assinatura verifica a integridade e a continuidade entre os lançamentos assinados com a mesma chave; não concede selo de verificação do Flathub ou aprovação do GNOME.
-
-A chave secreta fica em `~/.local/share/bipe-release-signing`, fora do projeto, com acesso restrito ao proprietário. O mantenedor deve guardar uma cópia privada e segura dessa pasta e do certificado de revogação. Nunca envie seu conteúdo para GitHub ou para os usuários. O empacotamento exige essa chave; máquinas de desenvolvimento podem criar pacotes locais não assinados com `scripts/build-flatpak.sh`.
-
-
-## Repositório Flatpak no GitHub Pages
-
-Endereço oficial: `https://ricardo-pompeu.github.io/bipe/`. O arquivo `Bipe.flatpakref` adiciona o catálogo ao fluxo de instalação da loja. O `Bipe.flatpakrepo` contém a chave pública. Tanto os commits do aplicativo quanto o resumo e os catálogos são assinados com a chave de distribuição.
-
-Após revisar e assinar o candidato com `scripts/promover-candidato.py`, execute `sh scripts/publicar-github-pages.sh`. O script preserva os objetos anteriores, envia o catálogo assinado a gh-pages e solicita o workflow de publicação. O GitHub Pages usa GitHub Actions: a aprovação do ambiente github-pages é obrigatória antes de servir o catálogo verificado. A chave secreta nunca é copiada para essa pasta nem para o GitHub.
-
-Na GNOME Software 51.1, o fluxo de abertura de um bundle local refina as informações básicas sem carregar as capturas antes da instalação. O repositório oficial evita depender desse fluxo: a loja recebe o catálogo completo da origem. A assinatura comprova a integridade relativamente à chave; não substitui auditoria do código ou certificação de terceiros.
-
-
-## Estoque opcional e fechamento
-
-Em Produtos, o campo **Quantidade disponível** começa vazio. Preencha para acompanhar o estoque; deixe vazio para não acompanhar. Zero registra um estoque zerado. Para repor, informe o saldo atual contado na loja. O aviso vale para todos os produtos com estoque: por padrão, aparece quando restam 5 unidades ou menos. Altere esse limite em **Preferências → Estoque**.
-
-A baixa de estoque e o registro da venda acontecem na mesma transação. Cancelar carrinho, abrir histórico, falhar na impressão ou reimprimir não desconta novamente. O aviso é exibido na janela e na lista de produtos. A venda não é bloqueada por falta de saldo; valores negativos ficam destacados para conferência.
-
-O fechamento calcula cada valor com quantidade × preço registrado na venda, em centavos. Se um produto teve preços diferentes no mesmo dia, a linha apresenta a composição por preço e o valor acumulado. O total do dia soma esses valores; não usa o preço atual do cadastro.
-
-A atualização migra o banco para a versão 2. Produtos antigos começam com o estoque desativado, pois não há como adivinhar a quantidade física disponível. Antes de migrar um banco existente, o programa salva uma cópia consistente em um arquivo antes-estoque-…sqlite3, ao lado do banco. Backups da versão anterior continuam aceitos e são preparados no novo formato antes da restauração. Após atualizar, use uma versão 0.5.0 ou mais recente para abrir os dados.
-
-## Publicação com revisão
-
-O empacotamento oficial agora exige candidato do CI e aprovação de publicação. Siga [Distribuição segura](DISTRIBUICAO-SEGURA.md); não execute o antigo empacotamento direto para uma atualização oficial.
+A versão estável é distribuída pelo FlatPark. Consulte o [processo de publicação](DISTRIBUICAO-SEGURA.md) para preparar uma release.

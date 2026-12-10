@@ -3,8 +3,11 @@
 set -eu
 id=io.github.ricardo_pompeu.Bipe
 scope=user
-if flatpak info --system "$id" >/dev/null 2>&1; then
-    if flatpak info --user "$id" >/dev/null 2>&1; then
+has_install() {
+    flatpak info "$1" "$id//stable" >/dev/null 2>&1 || flatpak info "$1" "$id//master" >/dev/null 2>&1
+}
+if has_install --system; then
+    if has_install --user; then
         echo 'Há duas instalações. Escolha em qual delas instalar o canal stable.' >&2
         exit 1
     fi
