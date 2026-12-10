@@ -1,6 +1,12 @@
 # Distribuição do Bipe
 
-O Bipe mantém o ID, o canal e o endereço atuais. A infraestrutura pode ser migrada depois sem criar outro aplicativo, desde que preserve a identidade e a confiança na assinatura.
+O projeto escolheu o FlatPark para distribuir o ID atual no canal stable. O canal master continua atendendo instalações anteriores durante a transição.
+
+## Release para o FlatPark
+
+Após a aprovação e a implantação do catálogo assinado descritas abaixo, use uma cópia íntegra da árvore publicada de gh-pages. Execute `/usr/bin/python3 scripts/gerar-artefato-flatpark.py CAMINHO_DO_SITE Bipe-linux-x86_64.tar.gz` com PyGObject e o typelib OSTree disponíveis. O exportador verifica a assinatura e os hashes do catálogo, abre o commit aprovado e arquiva o launcher e os módulos Python instalados. Publique o arquivo na release do GitHub correspondente à versão e ao commit de review.json. Inclua o asset antes de publicar a release. Preserve o link latest do kit POS80 se a nova release distribuir apenas o artefato FlatPark.
+
+O workflow Notificar FlatPark avisa o catálogo quando uma release estável é publicada. O FlatPark verifica a origem e o digest antes de distribuir. O código-fonte e a curadoria do Bipe continuam neste GitHub.
 
 ## Fluxo
 

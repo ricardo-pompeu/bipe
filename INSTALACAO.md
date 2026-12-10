@@ -1,5 +1,17 @@
 # Instalar o Bipe em outro computador
 
+## FlatPark
+
+O canal escolhido pelo projeto é `io.github.ricardo_pompeu.Bipe//stable` no [FlatPark](https://flatpark.org). Para instalar ou migrar, feche o caixa e faça um backup nas preferências. Em uma cópia deste repositório, execute:
+
+```sh
+sh scripts/instalar-flatpark.sh
+```
+
+O script verifica se o catálogo já oferece o aplicativo, instala no mesmo escopo do Bipe existente e ativa o canal stable. O ID e o diretório de dados são os mesmos. O canal anterior usa a branch master e permanece disponível durante a migração. Confira a origem com `flatpak info --show-origin io.github.ricardo_pompeu.Bipe//stable`. Ela deve ser `flatpark`. A loja do Linux passa a oferecer as atualizações desse canal.
+
+Para preparar apenas a impressora de uma instalação FlatPark, use `sh instalar-bipe.sh --so-impressora` no kit POS80.
+
 ## Instalação automática com a POS-80 USB
 
 Baixe o kit `Bipe-POS80-linux-x86_64.tar.gz` nos **Assets** da [versão mais recente](https://github.com/ricardo-pompeu/bipe/releases/latest). Ele inclui o Bipe, o instalador e o checksum. O download é público e não exige login.
