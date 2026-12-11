@@ -129,7 +129,7 @@ class Window(Adw.ApplicationWindow):
         self.cart_list = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE)
         self.cart_list.add_css_class('boxed-list')
         empty_cart = Adw.StatusPage(
-            icon_name='shopping-cart-symbolic',
+            icon_name='tag-add-symbolic',
             title='Comece uma venda',
             description='Passe um produto no leitor ou digite o código acima.',
         )
