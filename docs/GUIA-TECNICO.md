@@ -73,3 +73,9 @@ Referências: [GNOME HIG — App Icons](https://developer.gnome.org/hig/guidelin
 ## Distribuição
 
 A versão estável é distribuída pelo FlatPark. Consulte o [processo de publicação](DISTRIBUICAO-SEGURA.md) para preparar uma release.
+
+## Testar alterações localmente
+
+Na branch `desenvolvimento`, execute `./scripts/instalar-desenvolvimento.sh` com o SDK e a Platform GNOME 51 instalados. Abra **Bipe (Desenvolvimento)** no menu ou execute `flatpak run io.github.ricardo_pompeu.Bipe.Devel`. Use produtos e vendas fictícios. A impressora física é compartilhada.
+
+Depois de editar o código, feche a janela de desenvolvimento, repita o script e abra-a novamente. O banco de teste persiste entre builds. Para promover mudanças, faça commit, envie a branch e abra um PR para `main`. Após a integração, siga o [processo de release](DISTRIBUICAO-SEGURA.md) para atualizar o FlatPark.

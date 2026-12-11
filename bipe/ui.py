@@ -8,7 +8,7 @@ import gi
 gi.require_version('Gtk', '4.0')
 gi.require_version('Adw', '1')
 from gi.repository import Gtk, Adw, Gio, GLib
-from . import APP_ID, VERSION
+from . import APP_ID, APP_NAME, VERSION
 from .core import Store, Cart, money, parse_money, parse_stock, change_due
 from .receipt import Printer, render_pdf, receipt_lines
 
@@ -49,7 +49,7 @@ def scroll(child):
 
 class Window(Adw.ApplicationWindow):
     def __init__(self, app, store):
-        super().__init__(application=app, title='Bipe', default_width=850, default_height=720)
+        super().__init__(application=app, title=APP_NAME, default_width=850, default_height=720)
         Gtk.IconTheme.get_for_display(self.get_display()).add_search_path(str(Path(__file__).parent / 'icons'))
         self.store = store
         self.cart = Cart()
@@ -778,7 +778,7 @@ class Window(Adw.ApplicationWindow):
         return False
 
     def about(self):
-        Adw.AboutDialog(application_name='Bipe', application_icon=APP_ID, version=VERSION, developer_name='Ricardo Pompeu', license_type=Gtk.License.GPL_3_0, comments='Um caixa simples, local e sem complicação.\nEmite comprovantes não fiscais.').present(self)
+        Adw.AboutDialog(application_name=APP_NAME, application_icon=APP_ID, version=VERSION, developer_name='Ricardo Pompeu', license_type=Gtk.License.GPL_3_0, comments='Um caixa simples, local e sem complicação.\nEmite comprovantes não fiscais.').present(self)
 
 
 class Application(Adw.Application):
@@ -798,7 +798,7 @@ class Application(Adw.Application):
             self.store = Store(path)
         except Exception as error:
             logging.exception('Não foi possível abrir o banco')
-            window = Adw.ApplicationWindow(application=self, title='Bipe', default_width=520, default_height=420)
+            window = Adw.ApplicationWindow(application=self, title=APP_NAME, default_width=520, default_height=420)
             body = box()
             body.append(Adw.HeaderBar())
             page = Adw.StatusPage(title='Não foi possível abrir seus dados', icon_name='dialog-warning-symbolic', description='Os arquivos originais foram preservados. Você pode restaurar uma cópia de segurança ou tentar abrir novamente.')
