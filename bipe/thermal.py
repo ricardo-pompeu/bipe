@@ -20,13 +20,15 @@ class Queue:
     width: int
     ready: bool
     cutter: bool = False
+    pdf: bool = False
 
 
 def text_queue(name, options):
     model = options.get('printer-make-and-model', '')
-    if not re.search(r'text[\s-]*only', model, re.I):
+    pdf = model == 'POS-58 58mm ESC/POS Bluetooth'
+    if not pdf and not re.search(r'text[\s-]*only', model, re.I):
         return None
-    media = options.get('media', '')
+    media = '58mm' if pdf else options.get('media', '')
     match = (re.search(r'(?<!\d)(58|80)(?:mm|x\d+(?:\.\d+)?mm)', media, re.I)
              or re.search(r'(?<![a-z0-9])(?:POS|XP|THERMAL)[ _-]*(58|80)(?!\d)', name, re.I)
              or re.search(r'(?<!\d)(58|80)\s*mm\b', name, re.I))
@@ -36,7 +38,7 @@ def text_queue(name, options):
     # Somente o perfil USB POS-80 conhecido usa comandos ESC/POS.
     cutter = int(match[1]) == 80 and bool(re.match(
         r'^usb://[^/]+/pos(?:-|%20)?80(?:[?]|$)', options.get('device-uri', ''), re.I))
-    return Queue(name, model, int(match[1]), ready, cutter)
+    return Queue(name, model, int(match[1]), ready, cutter, pdf)
 
 
 def select_queue(queues, choice):
@@ -167,11 +169,14 @@ class Cups:
             finally:
                 self.lib.cupsFreeDests(count, dests)
 
-    def submit(self, queue, sale, title, cut_enabled=True):
+    def submit(self, queue, sale, title, cut_enabled=True, pdf_path=None):
         if not queue.ready:
             raise ValueError(f'A impressora {queue.name} está pausada ou não aceita trabalhos. Verifique a fila no Linux.')
         # Opções por trabalho: nenhum ajuste permanente na fila do sistema.
-        payload, format = thermal_payload(sale, queue, cut_enabled)
+        if queue.pdf:
+            payload, format = pdf_path().read_bytes(), 'application/pdf'
+        else:
+            payload, format = thermal_payload(sale, queue, cut_enabled)
         options = {
             'document-format': format, 'Pagination': 'False', 'SendFF': 'False',
             'page-left': '0', 'page-right': '0', 'page-top': '0', 'page-bottom': '0',

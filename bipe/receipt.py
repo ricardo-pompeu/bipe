@@ -125,6 +125,9 @@ class Printer:
         if choice is None:
             choice = self.store.get('local_printer', 'auto')
         if choice == 'system':
+            if direct_only:
+                callback(ValueError('Selecione uma térmica em Preferências → Impressora para imprimir automaticamente.'))
+                return
             self.print_pdf(parent, pdf_path(), callback)
             return
 
@@ -141,7 +144,12 @@ class Printer:
                     return None
                 raise
             queue = select_queue(queues, choice)
-            return cups.submit(queue, sale, title, cut_enabled) if queue else None
+            if queue is None:
+                return None
+            if queue.pdf:
+                return cups.submit(queue, sale, title, cut_enabled,
+                                   pdf_path=lambda: render_pdf(sale, pdf_path(), queue.width))
+            return cups.submit(queue, sale, title, cut_enabled)
 
         def done(job, error):
             if error or job:

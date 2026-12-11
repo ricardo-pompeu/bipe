@@ -682,9 +682,9 @@ class Window(Adw.ApplicationWindow):
                 if error:
                     detection.set_subtitle('Serviço de impressão local indisponível.')
                 elif queues:
-                    detection.set_subtitle(' · '.join(f'{q.name}: {q.width} mm, texto contínuo' for q in queues))
+                    detection.set_subtitle(' · '.join(f'{q.name}: {q.width} mm' for q in queues))
                 else:
-                    detection.set_subtitle('Nenhuma térmica de texto compatível encontrada. Confira as impressoras do Linux.')
+                    detection.set_subtitle('Nenhuma térmica compatível encontrada. Confira as impressoras do Linux.')
             self.printer.detect(detected)
 
         update_options([], saved)
