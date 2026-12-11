@@ -60,9 +60,11 @@ with tempfile.TemporaryDirectory() as temporary:
         window.scan.set_text('7891234567890')
         window.scan.emit('activate')
         assert window.cart.total == 1500
+        window.store.configure(auto_print=1)
         window.checkout()
         entry('Recebido (R$, opcional)', '20,00')
-        def fail_print(parent, sale, pdf_path, callback):
+        def fail_print(parent, sale, pdf_path, callback, *, direct_only):
+            assert direct_only == (not calls)
             calls.append(pdf_path())
             callback(RuntimeError('Falha de impressão de teste'))
         window.printer.print_receipt = fail_print

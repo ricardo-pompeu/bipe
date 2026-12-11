@@ -15,6 +15,7 @@ with tempfile.TemporaryDirectory(prefix='bipe-layout-') as temporary:
     app = Application()
     app.set_flags(Gio.ApplicationFlags.NON_UNIQUE)
     errors = []
+    paintable = None
     def step(callback):
         def run():
             try:
@@ -26,11 +27,13 @@ with tempfile.TemporaryDirectory(prefix='bipe-layout-') as temporary:
             return False
         GLib.timeout_add(600, run)
     def start():
+        global paintable
         w = app.get_active_window()
+        paintable = Gtk.WidgetPaintable.new(w)
         w.store.save_product('test', 'Produto de teste', 750, stock=5)
         w.refresh_products()
         assert Gtk.IconTheme.get_for_display(w.get_display()).has_icon('round-exclamation-symbolic')
-        assert Gtk.IconTheme.get_for_display(w.get_display()).has_icon('shopping-cart-symbolic')
+        assert Gtk.IconTheme.get_for_display(w.get_display()).has_icon('tag-add-symbolic')
         assert w.finish.has_css_class('pill')
         w.set_default_size(850, 720)
         step(intro)
@@ -56,7 +59,7 @@ with tempfile.TemporaryDirectory(prefix='bipe-layout-') as temporary:
     def capture(name):
         w = app.get_active_window()
         snapshot = Gtk.Snapshot()
-        Gtk.WidgetPaintable.new(w).snapshot(snapshot, w.get_width(), w.get_height())
+        paintable.snapshot(snapshot, w.get_width(), w.get_height())
         texture = w.get_renderer().render_texture(snapshot.to_node(), None)
         texture.save_to_png('/tmp/bipe-sale-' + name + '.png')
     def empty():
@@ -69,9 +72,17 @@ with tempfile.TemporaryDirectory(prefix='bipe-layout-') as temporary:
         step(populated)
     def populated():
         check('populated')
-        app.get_active_window().cart.clear()
+        w = app.get_active_window()
+        w.set_default_size(390, 490)
+        step(narrow)
+    def narrow():
+        check('narrow')
+        w = app.get_active_window()
+        assert w.get_width() <= 390, w.get_width()
+        assert w.get_current_breakpoint() == w.narrow
+        w.cart.clear()
         app.quit()
-        print('PASS: leitor, total e ações visíveis em 850×490 e 640×420, com aviso e lista rolável.')
+        print('PASS: leitor, total e ações visíveis em 850×490, 640×420 e 390×490, com aviso e lista rolável.')
     step(start)
     app.run([])
     if errors:
