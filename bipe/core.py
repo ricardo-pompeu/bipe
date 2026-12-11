@@ -59,6 +59,7 @@ class Product:
     price: int
     stock: int | None = None
     low_stock: int = 5
+    expiry: str = None
 
 
 @dataclass
@@ -139,6 +140,12 @@ PRAGMA user_version=2;
 '''
 
 
+MIGRATION_3 = """BEGIN IMMEDIATE;
+ALTER TABLE products ADD COLUMN expiry TEXT;
+PRAGMA user_version=3;
+COMMIT;"""
+
+
 class Store:
     def __init__(self, path):
         self.path = Path(path)
@@ -154,7 +161,7 @@ class Store:
                 if self.db.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchone():
                     raise ValueError('Este arquivo não é um banco do Bipe.')
                 self.db.executescript('BEGIN IMMEDIATE;\n' + SCHEMA + '\nCOMMIT;')
-            elif version not in (1, 2):
+            elif version not in (1, 2, 3):
                 raise ValueError('Este banco precisa de uma versão mais recente do Bipe.')
             if self.db.execute('PRAGMA quick_check').fetchone()[0] != 'ok':
                 raise ValueError('Não foi possível verificar seus dados. Restaure um backup.')
@@ -162,6 +169,10 @@ class Store:
                 if not fresh:
                     self.backup(self.path.parent / ('antes-estoque-' + datetime.now().strftime('%Y%m%d-%H%M%S-%f') + '.sqlite3'))
                 self.db.executescript('BEGIN IMMEDIATE;\n' + MIGRATION_2 + '\nCOMMIT;')
+            if version < 3:
+                if version == 2:
+                    self.backup(self.path.parent / ('antes-validade-' + datetime.now().strftime('%Y%m%d-%H%M%S-%f') + '.sqlite3'))
+                self.db.executescript(MIGRATION_3)
             self.db.execute('PRAGMA journal_mode=WAL')
             self.db.execute('PRAGMA synchronous=FULL')
             os.chmod(self.path, 0o600)
@@ -181,7 +192,7 @@ class Store:
         rows = self.db.execute('SELECT * FROM products ORDER BY name COLLATE NOCASE')
         return [Product(**dict(row)) for row in rows if needle in normalized(row['name']) or needle in normalized(row['barcode'])]
 
-    def save_product(self, barcode, name, price, product_id=None, *, stock=UNSET, low_stock=UNSET):
+    def save_product(self, barcode, name, price, product_id=None, *, stock=UNSET, low_stock=UNSET, expiry=UNSET):
         barcode, name = barcode.strip(), name.strip()
         if not barcode or len(barcode) > 200 or any(ord(c) < 32 for c in barcode):
             raise ValueError('Informe um código de barras válido, com até 200 caracteres.')
@@ -189,11 +200,15 @@ class Store:
             raise ValueError('Informe um nome com até 200 caracteres.')
         if type(price) is not int or not 0 < price <= MAX_CENTS:
             raise ValueError('O preço deve ser maior que zero.')
-        existing = self.db.execute('SELECT stock,low_stock FROM products WHERE id=?', (product_id,)).fetchone() if product_id is not None else None
+        existing = self.db.execute('SELECT stock,low_stock,expiry FROM products WHERE id=?', (product_id,)).fetchone() if product_id is not None else None
         if product_id is not None and existing is None:
             raise ValueError('Produto não encontrado.')
         if stock is UNSET:
             stock = existing['stock'] if existing else None
+        if expiry is UNSET:
+            expiry = existing['expiry'] if existing else None
+        if expiry is not None:
+            expiry = date.fromisoformat(expiry).isoformat()
         if low_stock is UNSET:
             low_stock = existing['low_stock'] if existing else 5
         if stock is not None and (type(stock) is not int or not -MAX_UNITS <= stock <= MAX_UNITS):
@@ -203,9 +218,9 @@ class Store:
         try:
             with self.db:
                 if product_id is None:
-                    self.db.execute('INSERT INTO products(barcode,name,price,stock,low_stock) VALUES(?,?,?,?,?)', (barcode, name, price, stock, low_stock))
+                    self.db.execute('INSERT INTO products(barcode,name,price,stock,low_stock,expiry) VALUES(?,?,?,?,?,?)', (barcode, name, price, stock, low_stock, expiry))
                 else:
-                    self.db.execute('UPDATE products SET barcode=?,name=?,price=?,stock=?,low_stock=? WHERE id=?', (barcode, name, price, stock, low_stock, product_id))
+                    self.db.execute('UPDATE products SET barcode=?,name=?,price=?,stock=?,low_stock=?,expiry=? WHERE id=?', (barcode, name, price, stock, low_stock, expiry, product_id))
         except sqlite3.IntegrityError:
             raise ValueError('Este código já está cadastrado. Procure o produto na lista.') from None
         return self.product(barcode)
@@ -321,6 +336,8 @@ class Store:
                 backup.backup(prepared)
                 if prepared.execute('PRAGMA user_version').fetchone()[0] == 1:
                     prepared.executescript('BEGIN IMMEDIATE;\n' + MIGRATION_2 + '\nCOMMIT;')
+                if prepared.execute('PRAGMA user_version').fetchone()[0] == 2:
+                    prepared.executescript(MIGRATION_3)
                 self.validate_backup(prepared)
                 self.auto_backup()
                 prepared.backup(self.db)
@@ -329,10 +346,12 @@ class Store:
     @staticmethod
     def validate_backup(db):
         version = db.execute('PRAGMA user_version').fetchone()[0]
-        if db.execute('PRAGMA integrity_check').fetchone()[0] != 'ok' or version not in (1, 2):
+        if db.execute('PRAGMA integrity_check').fetchone()[0] != 'ok' or version not in (1, 2, 3):
             raise ValueError('Este arquivo não é um backup válido do Bipe.')
         expected = {'products': {'id','barcode','name','price'}, 'sales': {'id','token','created','total','payment','received','change_value','store','footer'}, 'sale_items': {'id','sale_id','product_id','name','price','quantity'}, 'settings': {'key','value'}}
-        if version == 2:
+        if version == 3:
+            expected['products'].add('expiry')
+        if version >= 2:
             expected['products'].update({'stock','low_stock'})
         for table, columns in expected.items():
             if {r[1] for r in db.execute(f'PRAGMA table_info({table})')} != columns:

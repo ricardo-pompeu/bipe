@@ -18,6 +18,16 @@ class StockTest(unittest.TestCase):
         self.store.close()
         self.temp.cleanup()
 
+    def test_expiry_is_optional_preserved_on_edit_and_clearable(self):
+        self.assertIsNone(self.product.expiry)
+        def edit(**changes):
+            return self.store.save_product('arroz', 'Arroz', 750, self.product.id, **changes)
+        self.assertEqual(edit(expiry='2028-02-29').expiry, '2028-02-29')
+        self.assertEqual(edit(stock=4).expiry, '2028-02-29')
+        with self.assertRaises(ValueError):
+            edit(expiry='2027-02-29')
+        self.assertIsNone(edit(expiry=None).expiry)
+
     def cart(self, quantity=1):
         cart = Cart()
         for _ in range(quantity):
@@ -98,7 +108,7 @@ class StockTest(unittest.TestCase):
         migrated = Store(path)
         try:
             self.assertIsNone(migrated.product('antigo').stock)
-            self.assertEqual(migrated.db.execute('PRAGMA user_version').fetchone()[0], 2)
+            self.assertEqual(migrated.db.execute('PRAGMA user_version').fetchone()[0], 3)
             before = list(self.root.glob('antes-estoque-*.sqlite3'))
             self.assertTrue(before)
             with closing(sqlite3.connect(before[0])) as db:
@@ -111,7 +121,7 @@ class StockTest(unittest.TestCase):
         self.store.restore(backup)
         self.assertIsNone(self.store.product('arroz'))
         self.assertIsNone(self.store.product('antigo').stock)
-        self.assertEqual(self.store.db.execute('PRAGMA user_version').fetchone()[0], 2)
+        self.assertEqual(self.store.db.execute('PRAGMA user_version').fetchone()[0], 3)
 
     def test_invalid_stock_is_rejected(self):
         for stock in (True, 1.2, '3', MAX_UNITS + 1):

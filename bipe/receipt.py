@@ -121,7 +121,7 @@ class Printer:
     def detect(self, callback):
         self._background(lambda: Cups().queues(), callback)
 
-    def print_receipt(self, parent, sale, pdf_path, callback, choice=None, cut_enabled=None):
+    def print_receipt(self, parent, sale, pdf_path, callback, choice=None, cut_enabled=None, direct_only=False):
         if choice is None:
             choice = self.store.get('local_printer', 'auto')
         if choice == 'system':
@@ -146,6 +146,9 @@ class Printer:
         def done(job, error):
             if error or job:
                 callback(error)
+                return
+            if direct_only:
+                callback(ValueError('Nenhuma térmica disponível. Confira a fila ou use Imprimir.'))
                 return
             try:
                 self.print_pdf(parent, pdf_path(), callback)
