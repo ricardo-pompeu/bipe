@@ -112,7 +112,7 @@ class Printer:
         def run():
             try:
                 result, error = action(), None
-            except (OSError, ValueError) as exc:
+            except Exception as exc:
                 result, error = None, exc
             GLib.idle_add(callback, result, error)
 
@@ -148,7 +148,7 @@ class Printer:
                 return None
             if queue.pdf:
                 return cups.submit(queue, sale, title, cut_enabled,
-                                   pdf_path=lambda: render_pdf(sale, pdf_path(), queue.width))
+                                   render_document=lambda path: render_pdf(sale, path, queue.width))
             return cups.submit(queue, sale, title, cut_enabled)
 
         def done(job, error):

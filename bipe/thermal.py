@@ -169,14 +169,11 @@ class Cups:
             finally:
                 self.lib.cupsFreeDests(count, dests)
 
-    def submit(self, queue, sale, title, cut_enabled=True, pdf_path=None):
+    def submit(self, queue, sale, title, cut_enabled=True, render_document=None):
         if not queue.ready:
             raise ValueError(f'A impressora {queue.name} está pausada ou não aceita trabalhos. Verifique a fila no Linux.')
         # Opções por trabalho: nenhum ajuste permanente na fila do sistema.
-        if queue.pdf:
-            payload, format = pdf_path().read_bytes(), 'application/pdf'
-        else:
-            payload, format = thermal_payload(sale, queue, cut_enabled)
+        payload, format = (None, 'application/pdf') if queue.pdf else thermal_payload(sale, queue, cut_enabled)
         options = {
             'document-format': format, 'Pagination': 'False', 'SendFF': 'False',
             'page-left': '0', 'page-right': '0', 'page-top': '0', 'page-bottom': '0',
@@ -187,7 +184,10 @@ class Cups:
         args = (_Option * len(options))(*(_Option(k.encode(), v.encode()) for k, v in options.items()))
         with tempfile.TemporaryDirectory(prefix='caixa-impressao-') as folder:
             path = Path(folder) / 'comprovante'
-            path.write_bytes(payload)
+            if queue.pdf:
+                render_document(path)
+            else:
+                path.write_bytes(payload)
             with self.connection() as http:
                 job = self.lib.cupsPrintFile2(http, queue.name.encode(), os.fsencode(path), title.encode(), len(args), args)
                 if job <= 0:
