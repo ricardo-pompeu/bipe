@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 from contextlib import closing
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
 import sqlite3
 import logging
@@ -186,7 +186,11 @@ class Window(Adw.ApplicationWindow):
         clear_list(self.product_list)
         products = self.store.products(self.search.get_text())
         limit = self.store.stock_warning_limit
-        products.sort(key=lambda p: 0 if p.stock is not None and p.stock <= limit else 1)
+        self.alert_date = date.today()
+        warning_days = int(self.store.get('expiry_days', '7'))
+        cutoff = (self.alert_date + timedelta(days=warning_days)).isoformat()
+        products.sort(key=lambda p: not ((p.expiry and p.expiry <= cutoff) or
+                                          (p.stock is not None and p.stock <= limit)))
         self.products_empty.set_title('Nenhum produto encontrado' if self.search.get_text() else 'Seus produtos ficam aqui')
         self.product_views.set_visible_child_name('list' if products else 'empty')
         for product in products:
@@ -197,6 +201,14 @@ class Window(Adw.ApplicationWindow):
                     subtitle += ' · Confira a quantidade'
                 elif product.stock <= limit:
                     subtitle += ' · Poucas unidades'
+            if product.expiry:
+                expiry = date.fromisoformat(product.expiry)
+                days = (expiry - self.alert_date).days
+                subtitle += ' · Validade: ' + expiry.strftime('%d/%m/%Y')
+                if days < 0:
+                    subtitle += ' · Vencido'
+                elif days <= warning_days:
+                    subtitle += ' · Vence hoje' if days == 0 else ' · Próximo do vencimento'
             row = Adw.ActionRow(title=product.name, subtitle=subtitle)
             row.set_use_markup(False)
             row.add_suffix(label(money(product.price)))
@@ -217,7 +229,13 @@ class Window(Adw.ApplicationWindow):
 
     def refresh_stock_warning(self):
         products = self.store.low_stock_products()
-        self.stock_banner.set_revealed(bool(products))
+        cutoff = date.today() + timedelta(days=int(self.store.get('expiry_days', '7')))
+        count = self.store.db.execute('SELECT count(*) FROM products WHERE expiry <= ?', (cutoff.isoformat(),)).fetchone()[0]
+        self.stock_banner.set_revealed(bool(products or count))
+        if count:
+            alerts = [f'Validade a conferir: {count}'] + ([f'Estoque baixo: {len(products)}'] if products else [])
+            self.stock_banner.set_title(' · '.join(alerts))
+            return
         if len(products) == 1:
             product = products[0]
             name = product.name if len(product.name) <= 45 else product.name[:44] + '…'
@@ -320,12 +338,23 @@ class Window(Adw.ApplicationWindow):
         stock_group.set_description('Deixe vazio para não acompanhar. Ao informar uma quantidade, as vendas passam a descontá-la.')
         stock_group.add(quantity)
         inner.append(stock_group)
+        expiry_group = Adw.PreferencesGroup(title='Validade (opcional)')
+        expiry = Adw.EntryRow(title='Data de validade (DD/MM/AAAA)')
+        if product and product.expiry:
+            expiry.set_text(date.fromisoformat(product.expiry).strftime('%d/%m/%Y'))
+        expiry_group.add(expiry)
+        inner.append(expiry_group)
         error_label = label('', 'error', wrap=True)
         error_label.set_visible(False)
         def save():
             try:
+                try:
+                    value = expiry.get_text().strip()
+                    expires = datetime.strptime(value, '%d/%m/%Y').date().isoformat() if value else None
+                except ValueError:
+                    raise ValueError('Informe uma data válida no formato DD/MM/AAAA.')
                 saved = self.store.save_product(code.get_text(), name.get_text(), parse_money(price.get_text()), product.id if product else None,
-                    stock=parse_stock(quantity.get_text()))
+                    stock=parse_stock(quantity.get_text()), expiry=expires)
                 self.refresh_products()
                 if add:
                     self.add_product(saved)
@@ -364,7 +393,8 @@ class Window(Adw.ApplicationWindow):
         inner.append(change)
         warning = label('', 'error', wrap=True)
         inner.append(warning)
-        done = button('Concluir e imprimir', lambda: complete(), 'suggested-action')
+        auto_print = self.store.get('auto_print', '0') == '1'
+        done = button('Concluir e imprimir' if auto_print else 'Concluir venda', lambda: complete(), 'suggested-action')
         done.set_size_request(-1, 48)
         inner.append(done)
         inner.append(label('A venda será salva antes da impressão.\nVocê também poderá salvar o comprovante em PDF.', 'dim-label', wrap=True))
@@ -403,7 +433,7 @@ class Window(Adw.ApplicationWindow):
             self.refresh_closing()
             self.refresh_products()
             self.notify(f'Venda {sale_id:06d} salva')
-            self.show_receipt(sale_id, print_now=True)
+            self.show_receipt(sale_id, print_now=auto_print)
         def closed(*_):
             self.checkout_open = False
             self.focus_scan()
@@ -427,7 +457,7 @@ class Window(Adw.ApplicationWindow):
         inner.append(status)
         actions = box(horizontal=True)
         inner.append(actions)
-        def print_receipt():
+        def print_receipt(automatic=False):
             printing.set_sensitive(False)
             status.set_label('Preparando impressão…')
             def printed(error):
@@ -438,17 +468,17 @@ class Window(Adw.ApplicationWindow):
                         status.set_label(f'A venda está salva. {error}')
                     logging.warning('Impressão não concluída: %s', error)
             try:
-                self.printer.print_receipt(self, sale, lambda: self.receipt_path(sale), printed)
+                self.printer.print_receipt(self, sale, lambda: self.receipt_path(sale), printed, direct_only=automatic)
             except Exception as error:
                 printed(error)
-        printing = button('Imprimir novamente' if not print_now else 'Imprimir', print_receipt, 'suggested-action')
+        printing = button('Imprimir', print_receipt, 'suggested-action')
         actions.append(printing)
         actions.append(button('Salvar PDF', lambda: self.save_pdf(sale)))
         actions.append(button('Visualizar PDF', lambda: self.preview_pdf(sale)))
         inner.append(button('Nova venda', dialog.close, 'flat'))
         dialog.present(self)
         if print_now:
-            print_receipt()
+            print_receipt(automatic=True)
 
     def preview_pdf(self, sale):
         try:
@@ -545,6 +575,8 @@ class Window(Adw.ApplicationWindow):
         self.refresh_closing()
 
     def closing_tick(self):
+        if self.alert_date != date.today():
+            self.refresh_products()
         if self.stack.get_visible_child_name() == 'closing':
             self.refresh_closing()
         return True
@@ -596,8 +628,10 @@ class Window(Adw.ApplicationWindow):
 
     def preferences(self):
         dialog = Adw.PreferencesDialog(title='Preferências')
-        page = Adw.PreferencesPage()
+        page = Adw.PreferencesPage(title='Geral', icon_name='preferences-system-symbolic')
         dialog.add(page)
+        printing_page = Adw.PreferencesPage(title='Impressora', icon_name='printer-symbolic')
+        dialog.add(printing_page)
         group = Adw.PreferencesGroup(title='Estabelecimento')
         name = Adw.EntryRow(title='Nome da loja', text=self.store.get('store', 'Meu estabelecimento'))
         footer = Adw.EntryRow(title='Rodapé do comprovante (opcional)', text=self.store.get('footer', 'Obrigado pela preferência!'))
@@ -611,7 +645,14 @@ class Window(Adw.ApplicationWindow):
         stock_limit.set_value(self.store.stock_warning_limit)
         stock_group.add(stock_limit)
         page.add(stock_group)
+        validity = Adw.PreferencesGroup(title='Validade')
+        days = Adw.SpinRow(title='Avisar com antecedência (dias)', adjustment=Gtk.Adjustment(lower=0, upper=3650, step_increment=1))
+        days.set_value(int(self.store.get('expiry_days', '7')))
+        validity.add(days)
+        page.add(validity)
         printer_group = Adw.PreferencesGroup(title='Impressora', description='O Bipe procura térmicas configuradas no Linux. A largura é detectada quando a fila informa ou identifica a bobina.')
+        auto = Adw.SwitchRow(title='Imprimir ao concluir a venda', subtitle='Envia uma via diretamente à térmica selecionada.', active=self.store.get('auto_print', '0') == '1')
+        printer_group.add(auto)
         choices = ['auto', 'system']
         destination = Adw.ComboRow(title='Impressora dos comprovantes')
         printer_group.add(destination)
@@ -648,7 +689,8 @@ class Window(Adw.ApplicationWindow):
 
         update_options([], saved)
         refresh = button('Atualizar lista', detect)
-        printer_group.add(refresh)
+        refresh.set_valign(Gtk.Align.CENTER)
+        detection.add_suffix(refresh)
         cut = Adw.SwitchRow(title='Corte automático na POS-80', subtitle='Envia o comando de corte ao final do comprovante na POS-80 USB.', active=self.store.get('auto_cut', '1') == '1')
         printer_group.add(cut)
         width = Adw.ComboRow(title='Largura da bobina para PDF', model=Gtk.StringList.new(['58 mm', '80 mm']), selected=0 if self.store.get('width', '80') == '58' else 1)
@@ -664,25 +706,28 @@ class Window(Adw.ApplicationWindow):
             except Exception as error:
                 self.error('Não foi possível imprimir o teste', error)
         printer_group.add(button('Testar impressão', test_print))
-        page.add(printer_group)
+        printing_page.add(printer_group)
         data = Adw.PreferencesGroup(title='Dados', description='Dados locais; cópias automáticas a cada 15 minutos e ao fechar. As dez cópias mais recentes são preservadas.')
         data.add(button('Exportar backup', self.export_backup))
         data.add(button('Restaurar backup', self.restore_backup))
         page.add(data)
-        appearance = Adw.PreferencesGroup(title='Aparência', description='Segue o tema e as preferências de acessibilidade do GNOME.')
-        page.add(appearance)
+
         def save():
             try:
                 if not stock_limit.get_value().is_integer():
                     raise ValueError('Informe um limite de estoque inteiro.')
-                self.store.configure(stock_warning_limit=int(stock_limit.get_value()), store=name.get_text().strip()[:200] or 'Meu estabelecimento', footer=footer.get_text().strip()[:300], local_printer=choices[destination.get_selected()], auto_cut=int(cut.get_active()), width=58 if width.get_selected() == 0 else 80)
+                if auto.get_active() and choices[destination.get_selected()] == 'system':
+                    raise ValueError('Selecione uma térmica ou a detecção automática para imprimir diretamente.')
+                self.store.configure(auto_print=int(auto.get_active()), expiry_days=int(days.get_value()), stock_warning_limit=int(stock_limit.get_value()), store=name.get_text().strip()[:200] or 'Meu estabelecimento', footer=footer.get_text().strip()[:300], local_printer=choices[destination.get_selected()], auto_cut=int(cut.get_active()), width=58 if width.get_selected() == 0 else 80)
                 self.printer.set_paper(58 if width.get_selected() == 0 else 80)
                 self.refresh_products()
                 self.notify('Preferências salvas')
                 dialog.close()
             except (ValueError, sqlite3.Error) as error:
                 self.error('Não foi possível salvar as preferências', error)
-        group.add(button('Salvar preferências', save, 'suggested-action'))
+        save_button = button('Salvar preferências', save, 'suggested-action')
+        group.set_header_suffix(save_button)
+        printer_group.set_header_suffix(button('Salvar', save, 'suggested-action'))
         dialog.present(self)
         detect()
 
