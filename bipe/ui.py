@@ -133,6 +133,16 @@ class Window(Adw.ApplicationWindow):
             title='Comece uma venda',
             description='Passe um produto no leitor ou digite o código acima.',
         )
+        empty_cart.add_css_class('bipe-empty-cart')
+        icon_style = Gtk.CssProvider()
+        icon_style.load_from_data(b'''
+            .bipe-empty-cart:not(.compact) image.icon {
+                -gtk-icon-size: 144px;
+            }
+        ''')
+        Gtk.StyleContext.add_provider_for_display(
+            self.get_display(), icon_style, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION,
+        )
         compact = Adw.Breakpoint.new(Adw.BreakpointCondition.parse('max-height: 550sp'))
         compact.connect('apply', lambda *_: empty_cart.add_css_class('compact'))
         compact.connect('unapply', lambda *_: empty_cart.remove_css_class('compact'))
