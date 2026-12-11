@@ -128,18 +128,17 @@ class Window(Adw.ApplicationWindow):
 
         self.cart_list = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE)
         self.cart_list.add_css_class('boxed-list')
-        self.empty_cart = margins(box(8), 12)
-        self.empty_cart.set_valign(Gtk.Align.CENTER)
-        self.sale_illustration = Gtk.Image(icon_name='shopping-cart-symbolic', pixel_size=96)
-        self.sale_illustration.add_css_class('dim-label')
-        self.empty_cart.append(self.sale_illustration)
+        empty_cart = Adw.StatusPage(
+            icon_name='shopping-cart-symbolic',
+            title='Comece uma venda',
+            description='Passe um produto no leitor ou digite o código acima.',
+        )
         compact = Adw.Breakpoint.new(Adw.BreakpointCondition.parse('max-height: 550sp'))
-        compact.add_setter(self.sale_illustration, 'visible', False)
+        compact.connect('apply', lambda *_: empty_cart.add_css_class('compact'))
+        compact.connect('unapply', lambda *_: empty_cart.remove_css_class('compact'))
         self.add_breakpoint(compact)
-        self.empty_cart.append(label('Comece uma venda', 'title-2', wrap=True))
-        self.empty_cart.append(label('Passe um produto no leitor ou digite o código acima.', 'dim-label', wrap=True))
         self.cart_views = Gtk.Stack(vexpand=True)
-        self.cart_views.add_named(scroll(self.empty_cart), 'empty')
+        self.cart_views.add_named(empty_cart, 'empty')
         self.cart_views.add_named(scroll(self.cart_list), 'items')
         content.append(self.cart_views)
 
