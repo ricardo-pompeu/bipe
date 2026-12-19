@@ -121,6 +121,7 @@ class CashTest(unittest.TestCase):
         self.sale()
         backup = self.root / 'copy.sqlite3'
         self.store.backup(backup)
+        self.assertEqual(backup.read_bytes()[18:20], bytes((1, 1)))
         self.store.save_product('novo', 'Novo', 250)
         self.store.restore(backup)
         self.assertIsNone(self.store.product('novo'))

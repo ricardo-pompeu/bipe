@@ -1,4 +1,4 @@
-Ícones round-exclamation-symbolic e shopping-cart-symbolic do GNOME Icon Development Kit, extraídos da Icon Library 0.0.23. Licença CC0-1.0; autoria e licença também estão nos metadados dos SVGs.
+Os ícones round-exclamation-symbolic e tag-add-symbolic têm origem no GNOME Icon Development Kit e foram extraídos da Icon Library. Licença CC0-1.0.
 
 Origem: https://gitlab.gnome.org/Teams/Design/icon-development-kit
 Os arquivos são incluídos no aplicativo para funcionar mesmo quando o tema do sistema não os fornece.

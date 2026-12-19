@@ -62,9 +62,9 @@ with tempfile.TemporaryDirectory(prefix='bipe-estoque-ui-') as temporary:
         window.scan.set_text('arroz')
         window.scan.emit('activate')
         assert window.store.product('arroz').stock == 3
-        window.printer.print_receipt = lambda parent, sale, path, callback: callback(None)
+        window.printer.print_receipt = lambda parent, sale, path, callback, **options: callback(None)
         window.checkout()
-        click('Concluir e imprimir')
+        click('Concluir venda')
         assert window.store.product('arroz').stock == 1
         assert window.stock_banner.get_revealed()
         assert window.closing_amount_value.get_label() == 'R$ 15,00'

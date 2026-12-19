@@ -70,11 +70,11 @@ A suíte de 25 testes passou no SDK GNOME 50. O compositor AppStream validou o m
 
 As imagens ficam no repositório público bipe-media por autorização do mantenedor; os URLs fixam o commit da publicação. A certificação de identidade do autor por terceiros não foi realizada e não é prometida pela assinatura.
 
-## Origem oficial no GitHub Pages — 0.4.4, 23/11/2026
+## Validação histórica do catálogo — 0.4.4, 23/11/2026
 
-A origem HTTPS do próprio repositório foi adicionada ao Flatpak com verificação GPG ativa. O catálogo foi baixado pelo Flatpak e interpretado pela API AppStream: três capturas foram selecionadas para o tamanho usado na loja. O novo caminho de instalação é Bipe.flatpakref, que usa o catálogo da origem, em vez do fluxo limitado de abertura de um bundle local. A geração do catálogo usa libappstream e librsvg no SDK.
+A suíte de 25 testes e a verificação dos metadados passaram. O Flatpak verificou a assinatura GPG do catálogo da época, e o AppStream selecionou três capturas para exibição na loja.
 
-A suíte de 25 testes e a verificação de metadados dentro do pacote passaram. Os commits do aplicativo, o catálogo e o resumo do repositório são assinados. Os scripts de publicação não copiam a chave secreta; apenas os artefatos públicos são enviados à branch gh-pages.
+Para instalação e atualização hoje, consulte o [guia do FlatPark](INSTALACAO.md#flatpark).
 
 ## Estoque opcional e valores no fechamento — 0.5.0
 

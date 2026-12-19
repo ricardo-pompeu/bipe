@@ -313,6 +313,7 @@ class Store:
         try:
             with closing(sqlite3.connect(temporary)) as target:
                 self.db.backup(target)
+                target.execute('PRAGMA journal_mode=DELETE')
             os.chmod(temporary, 0o600)
             temporary.replace(destination)
         finally:
