@@ -600,13 +600,14 @@ class Window(Adw.ApplicationWindow):
         dialog.present(self)
 
     def build_closing(self):
-        content = margins(box(20), 24)
-        title = box(horizontal=True)
-        title.append(label('Fechamento de caixa', 'title-1', xalign=0, hexpand=True, wrap=True))
+        content = margins(box(12), 18)
+        title = box(8, horizontal=True)
+        title.append(label('Fechamento de caixa', 'title-2', xalign=0, hexpand=True, wrap=True))
         self.closing_day = datetime.now().date()
         self.closing_follow_today = True
         self.closing_date_button = button('Hoje', self.choose_closing_day)
         self.closing_date_button.set_tooltip_text('Consultar outro dia')
+        self.closing_date_button.set_valign(Gtk.Align.CENTER)
         title.append(self.closing_date_button)
         content.append(title)
         totals = Adw.PreferencesGroup()
