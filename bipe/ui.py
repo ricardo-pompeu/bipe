@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-from contextlib import closing
+from contextlib import closing, contextmanager
 from datetime import date, datetime, timedelta
 from pathlib import Path
+from tempfile import TemporaryDirectory
 import sqlite3
 import logging
 import gi
@@ -11,6 +12,15 @@ from gi.repository import Gtk, Adw, Gio, GLib
 from . import APP_ID, APP_NAME, VERSION
 from .core import Store, Cart, money, parse_money, parse_stock, change_due
 from .receipt import Printer, render_pdf, receipt_lines
+
+
+@contextmanager
+def local_backup(file):
+    # O portal pode conceder acesso apenas ao arquivo, sem os auxiliares do SQLite.
+    with TemporaryDirectory(prefix='bipe-backup-') as directory:
+        path = Path(directory) / 'backup.sqlite3'
+        file.copy(Gio.File.new_for_path(str(path)), Gio.FileCopyFlags.NONE, None, None, None)
+        yield path
 
 
 def box(spacing=12, horizontal=False):
@@ -820,22 +830,20 @@ class Window(Adw.ApplicationWindow):
 
     def export_backup(self):
         def export(file):
-            path = file.get_path()
-            if path is None:
-                raise ValueError('Escolha uma pasta local para guardar o backup.')
-            self.store.backup(path)
+            with TemporaryDirectory(prefix='bipe-backup-') as directory:
+                path = Path(directory) / 'backup.sqlite3'
+                self.store.backup(path)
+                Gio.File.new_for_path(str(path)).copy(file, Gio.FileCopyFlags.OVERWRITE, None, None, None)
             self.notify('Backup exportado')
         self.choose_file('Exportar backup', True, 'bipe-' + datetime.now().strftime('%Y-%m-%d-%H%M%S') + '.sqlite3', export)
 
     def restore_backup(self):
         def selected(file):
-            path = file.get_path()
-            if not path:
-                raise ValueError('Escolha um arquivo local de backup.')
-            self.confirm('Restaurar este backup?', 'Os dados serão substituídos pelo backup. Uma cópia dos dados atuais será preservada. A venda em andamento será descartada.', 'Restaurar backup', lambda: restore(path))
-        def restore(path):
+            self.confirm('Restaurar este backup?', 'Os dados serão substituídos pelo backup. Uma cópia dos dados atuais será preservada. A venda em andamento será descartada.', 'Restaurar backup', lambda: restore(file))
+        def restore(file):
             try:
-                self.store.restore(path)
+                with local_backup(file) as path:
+                    self.store.restore(path)
                 self.printer = Printer(self.store)
                 self.clear_cart()
                 self.refresh_products()
@@ -894,11 +902,10 @@ class Application(Adw.Application):
                 chooser = Gtk.FileDialog(title='Selecionar backup para recuperação')
                 def chosen(obj, result):
                     try:
-                        source = obj.open_finish(result).get_path()
-                        if not source:
-                            raise ValueError('Escolha um arquivo local.')
-                        with closing(sqlite3.connect(Path(source).resolve().as_uri() + '?mode=ro', uri=True)) as check:
-                            Store.validate_backup(check)
+                        file = obj.open_finish(result)
+                        with local_backup(file) as source:
+                            with closing(sqlite3.connect(source.as_uri() + '?mode=ro', uri=True)) as check:
+                                Store.validate_backup(check)
                         confirm = Adw.AlertDialog(heading='Recuperar a partir deste backup?', body='O banco atual e seus arquivos auxiliares serão preservados antes da recuperação.')
                         confirm.add_response('cancel', 'Voltar')
                         confirm.add_response('restore', 'Recuperar dados')
@@ -908,14 +915,17 @@ class Application(Adw.Application):
                                 return
                             try:
                                 import shutil
-                                recovery = path.parent / ('dados-preservados-' + datetime.now().strftime('%Y%m%d-%H%M%S-%f'))
-                                recovery.mkdir(mode=0o700)
-                                for suffix in ('', '-wal', '-shm'):
-                                    original = Path(str(path) + suffix)
-                                    if original.exists():
-                                        shutil.move(str(original), recovery / original.name)
-                                with closing(sqlite3.connect(Path(source).resolve().as_uri() + '?mode=ro', uri=True)) as source_db, closing(sqlite3.connect(path)) as target:
-                                    source_db.backup(target)
+                                with local_backup(file) as source:
+                                    with closing(sqlite3.connect(source.as_uri() + '?mode=ro', uri=True)) as source_db:
+                                        Store.validate_backup(source_db)
+                                        recovery = path.parent / ('dados-preservados-' + datetime.now().strftime('%Y%m%d-%H%M%S-%f'))
+                                        recovery.mkdir(mode=0o700)
+                                        for suffix in ('', '-wal', '-shm'):
+                                            original = Path(str(path) + suffix)
+                                            if original.exists():
+                                                shutil.move(str(original), recovery / original.name)
+                                        with closing(sqlite3.connect(path)) as target:
+                                            source_db.backup(target)
                                 window.destroy()
                                 self.activate()
                             except Exception:
