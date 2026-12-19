@@ -2,13 +2,15 @@
 
 ## FlatPark
 
-A publicação está [em revisão](https://github.com/flatpark/flatpark/pull/1993). O único canal de distribuição é `io.github.ricardo_pompeu.Bipe//stable` no [FlatPark](https://flatpark.org). Para instalar ou migrar, feche o caixa e use **Exportar backup** no menu. Em uma cópia deste repositório, execute:
+Para uma instalação nova, abra a [página do Bipe no FlatPark](https://flatpark.org/apps/io.github.ricardo_pompeu.Bipe/). As atualizações chegam pela loja de aplicativos do Linux.
+
+Para migrar do canal anterior, exporte um backup pelo menu do Bipe e feche o aplicativo. Em uma cópia deste repositório, execute:
 
 ```sh
 sh scripts/instalar-flatpark.sh
 ```
 
-O script verifica se o catálogo já oferece o aplicativo, instala no mesmo escopo do Bipe existente e ativa o canal stable. O ID e o diretório de dados são os mesmos. O canal anterior usa a branch master e permanece disponível durante a migração. Confira a origem com `flatpak info --show-origin io.github.ricardo_pompeu.Bipe//stable`. Ela deve ser `flatpark`. A loja do Linux passa a oferecer as atualizações desse canal.
+O script verifica se o catálogo já oferece o aplicativo, instala no mesmo escopo do Bipe existente e ativa o canal stable. O ID e o diretório de dados são os mesmos. O script seleciona a versão estável do FlatPark para a próxima abertura pelo menu. Confira a origem com `flatpak info --show-origin io.github.ricardo_pompeu.Bipe//stable`. Ela deve ser `flatpark`. A loja do Linux passa a oferecer as atualizações desse canal.
 
 ## Impressora POS-80
 
